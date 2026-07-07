@@ -1,0 +1,99 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  tech
+}
+
+enum TransactionType {
+  SCAN_IN
+  SCAN_OUT
+  CORRECTION
+}
+
+enum TransactionReason {
+  RECEIVED
+  USED_ON_JOB
+  RETURNED
+  DAMAGED
+  CORRECTION
+  INITIAL_COUNT
+}
+
+enum SyncStatus {
+  SUCCESS
+  FAILED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  role         Role          @default(tech)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
+
+  @@map("users")
+}
+
+model Item {
+  id                String        @id @default(cuid())
+  barcode           String        @unique
+  name              String
+  category          String?
+  unit              String        @default("each")
+  quantity          Int           @default(0)
+  lowStockThreshold Int           @default(0)
+  location          String?
+  zohoItemId        String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  transactions      Transaction[]
+  zohoSyncLogs      ZohoSyncLog[]
+
+  @@index([category])
+  @@map("items")
+}
+
+model Transaction {
+  id             String            @id @default(cuid())
+  itemId         String
+  item           Item              @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User              @relation(fields: [userId], references: [id])
+  type           TransactionType
+  quantityChange Int
+  reason         TransactionReason
+  note           String?
+  createdAt      DateTime          @default(now())
+
+  @@index([itemId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("transactions")
+}
+
+model ZohoSyncLog {
+  id       String     @id @default(cuid())
+  itemId   String
+  item     Item       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  status   SyncStatus
+  message  String?
+  syncedAt DateTime   @default(now())
+
+  @@index([itemId])
+  @@index([syncedAt])
+  @@map("zoho_sync_logs")
+}
